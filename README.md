@@ -1,0 +1,47 @@
+# Kolmers · hjemme dashboard
+
+Familietavle til tablet (og telefon) for familien Kolmers. Kører på **kolmers.bronimo.dk**.
+
+## Faner
+
+| Fane | Indhold |
+|---|---|
+| ☀️ **I dag** | Illustreret dagshoved (ugedag, dato, årstid, uge, vejr og tøjtip), dagens program, den rutine der er aktiv nu, dagens ret, "husk i dag" og månedens årshjul |
+| 📅 **Kalender** | Dagvisning med familien side om side + **Fælles** og **Arbejde** (vagter), ugevisning (personer × dage), **Vagtplan** hvor man maler vagter ind med en "pensel" |
+| ⭐ **Rutiner** | Korte rutiner pr. barn: morgen, efter skole og aften. Store knapper, fremskridt og konfetti. Nulstilles hver dag |
+| ✅ **To do** | Husets opgaver med person, dato og gentagelse (fx skraldespand hver uge) |
+| 🍽️ **Madplan** | Ugens retter med opskrift, forslag fra Claude, og indkøbsliste |
+| 🗓️ **Årshjul** | Hvad skal huskes i hvilken måned (vinterdæk, forskudsopgørelse …) med flueben pr. år |
+| 🐷 **Lommepenge** | Brugepenge og sparegris pr. barn, ugepenge med fast opsparings-procent, sparemål |
+| ⚙️ **Indstillinger** | Login/deling, familien, vagttyper, kalender-links, vejr, voksen-kode, backup |
+
+## Teknik
+
+- Vite + React + TypeScript, ingen UI-biblioteker. Ren statisk side.
+- **Lokal-først:** alt gemmes straks i `localStorage`, så tavlen virker uden net og uden login.
+- **Supabase (projektet "smartfamilie")**: når tavlen er logget ind, spejles alt til tabellen `home_items` (én række pr. element) og deles live via realtime med andre enheder i familien.
+  - Genbruger Smartfamilies `families`, `family_members`, `is_member()`, `create_family()`, `join_family()`.
+  - Eksterne kalendere (Viggo, Google, Apple) ligger i `calendar_feeds` og hentes gennem den eksisterende edge function `calendar-feeds`. De er kun til info.
+  - Madforslag: edge function `kolmers-madplan` (i `supabase/functions/`) kalder Claude. Kræver secret `ANTHROPIC_API_KEY` i Supabase. Loft pr. familie: `families.ai_monthly_cap` (standard 8 kald/md.).
+- Vejr fra Open-Meteo (gratis, ingen nøgle).
+
+## Kør lokalt
+
+```bash
+npm install
+npm run dev
+```
+
+## Udrulning (GitHub Pages)
+
+1. GitHub → Settings → Pages → Source: **GitHub Actions**.
+2. DNS hos bronimo.dk: `CNAME kolmers → bronimo25.github.io`.
+3. `public/CNAME` indeholder allerede `kolmers.bronimo.dk`. Hvert push til `main` bygger og udgiver.
+4. Supabase → Authentication → URL Configuration: tilføj `https://kolmers.bronimo.dk` under Redirect URLs (bruges til bekræftelses-mails).
+
+## Første opstart på tavlen
+
+1. Åbn kolmers.bronimo.dk på tabletten → Del → "Føj til hjemmeskærm".
+2. Indstillinger → ret navne i Familien (der står "Mor" og "Barn 2" som pladsholdere).
+3. Indstillinger → Sky og deling → opret konto → "Opret familie". Familiekoden bruges på telefonerne.
+4. Tilføj kalender-links (Viggo m.fl.), vælg by til vejret og sæt evt. en voksen-kode.
