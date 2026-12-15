@@ -10,7 +10,7 @@ import { SettingsView } from './views/Settings'
 import { PinDialog, Toaster } from './components/ui'
 import { useSettings } from './lib/hooks'
 import { useSyncStatus } from './lib/store'
-import { useAuth, skippedLogin, passkeysSupported } from './lib/auth'
+import { useAuth, skippedLogin, platformPasskeyAvailable } from './lib/auth'
 import { supabase } from './lib/supabase'
 import { Login, PasskeyOffer } from './views/Login'
 
@@ -38,6 +38,8 @@ export default function App() {
   const sync = useSyncStatus()
   const auth = useAuth()
   const [skipped, setSkipped] = useState(skippedLogin)
+  const [platformOk, setPlatformOk] = useState(false)
+  useEffect(() => { platformPasskeyAvailable().then(setPlatformOk) }, [])
   const [offerClosed, setOfferClosed] = useState(() => !!localStorage.getItem('kolmers:passkeyOffer') || !!localStorage.getItem('kolmers:hasPasskey'))
   const lastTouch = useRef(Date.now())
   const [awake, setAwake] = useState(false)
@@ -82,7 +84,7 @@ export default function App() {
   }
   if (supabase && !auth.ready && !skipped) return <div className="login" />
 
-  const offerPasskey = !!auth.family && !offerClosed && passkeysSupported()
+  const offerPasskey = !!auth.family && !offerClosed && platformOk
 
   return (
     <div className="app">

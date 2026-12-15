@@ -108,20 +108,36 @@ export function passkeysSupported(): boolean {
   return typeof window !== 'undefined' && !!window.PublicKeyCredential && window.isSecureContext
 }
 
+/** Kan enheden selv bruge Face ID/Touch ID/fingeraftryk her? (Falsk i fx app-browsere, der kun tilbyder QR-kode) */
+let platformCache: Promise<boolean> | null = null
+export function platformPasskeyAvailable(): Promise<boolean> {
+  if (!passkeysSupported()) return Promise.resolve(false)
+  platformCache ??= PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)
+  return platformCache
+}
+
+/** Har denne enhed (browser) oprettet eller brugt en passkey før? */
+export function hasLocalPasskey(): boolean {
+  return localStorage.getItem('kolmers:hasPasskey') === '1'
+}
+
 function passkeyError(e: { message?: string; code?: string } | null | undefined): string {
   const code = (e as { code?: string } | null)?.code ?? ''
   const msg = e?.message ?? ''
   if (code === 'passkey_disabled' || /passkey_disabled/.test(msg)) return 'Face ID-login er ikke slået til i Supabase endnu'
   if (code === 'webauthn_credential_not_found') return 'Denne passkey kendes ikke. Log ind med e-mail og opret en ny.'
   if (code === 'webauthn_credential_exists') return 'Denne enhed har allerede en passkey'
-  if (/abort|cancel|NotAllowed/i.test(msg + code)) return 'Annulleret'
+  if (/abort|cancel/i.test(msg + code)) return 'Annulleret'
+  if (/NotAllowed|not allowed|denied permission/i.test(msg + code + ((e as { name?: string } | null)?.name ?? '')))
+    return 'Face ID blev ikke gennemført. Har du ikke slået Face ID til på denne enhed endnu, så log ind med e-mail første gang. Bagefter tilbyder tavlen Face ID.'
   return msg || 'Det virkede ikke. Prøv igen.'
 }
 
-export async function signInWithPasskey() {
+export async function signInWithPasskey(conditional = false, signal?: AbortSignal) {
   if (!supabase) throw new Error('Ingen forbindelse')
-  const { error } = await supabase.auth.signInWithPasskey()
+  const { error } = await supabase.auth.signInWithPasskey(conditional ? { options: { mediation: 'conditional', signal } } : undefined)
   if (error) throw new Error(passkeyError(error))
+  localStorage.setItem('kolmers:hasPasskey', '1')
 }
 
 export async function registerPasskey() {

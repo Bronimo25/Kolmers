@@ -1,11 +1,11 @@
 // Login-siden: Face ID (passkey), e-mail/adgangskode eller brug uden login.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Scene } from '../components/Scene'
 import { dayPart, seasonOf, todayIso } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import {
-  createFamily, joinFamily, supportFamily, passkeysSupported, registerPasskey, setSkippedLogin, signInWithPasskey,
+  createFamily, joinFamily, supportFamily, hasLocalPasskey, platformPasskeyAvailable, registerPasskey, setSkippedLogin, signInWithPasskey,
 } from '../lib/auth'
 import { Modal } from '../components/ui'
 
@@ -29,6 +29,17 @@ export function Login({ session, onSkip }: { session: Session | null; onSkip: ()
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const bio = biometricName()
+  const [platformOk, setPlatformOk] = useState(false)
+  useEffect(() => { platformPasskeyAvailable().then(setPlatformOk) }, [])
+  const known = hasLocalPasskey()
+
+  // Passkey-forslag i e-mailfeltets autofyld: vises kun, hvis enheden har en nøgle (ingen QR-kode)
+  useEffect(() => {
+    if (session || mode !== 'email' || !platformOk) return
+    const ctrl = new AbortController()
+    signInWithPasskey(true, ctrl.signal).catch(() => { /* brugeren valgte e-mail i stedet */ })
+    return () => ctrl.abort()
+  }, [mode, platformOk, session])
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setErr(''); setMsg('')
@@ -60,12 +71,15 @@ export function Login({ session, onSkip }: { session: Session | null; onSkip: ()
 
         {!session && mode === 'start' && (
           <div className="login-actions">
-            {passkeysSupported() && (
-              <button className="btn primary big" disabled={busy} onClick={() => run(signInWithPasskey)}>
+            {platformOk && known && (
+              <button className="btn primary big" disabled={busy} onClick={() => run(() => signInWithPasskey())}>
                 <span className="login-icon">🙂</span> Log ind med {bio}
               </button>
             )}
-            <button className="btn big" onClick={() => setMode('email')}>✉️ Log ind med e-mail</button>
+            <button className={`btn big ${platformOk && known ? '' : 'primary'}`} onClick={() => setMode('email')}>✉️ Log ind med e-mail</button>
+            {platformOk && !known && (
+              <button className="link-btn" disabled={busy} onClick={() => run(() => signInWithPasskey())}>🙂 Har du allerede {bio} til Kolmers? Log ind med det</button>
+            )}
             <button className="link-btn" onClick={() => setMode('signup')}>Ny her? Opret konto</button>
           </div>
         )}
