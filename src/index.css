@@ -392,3 +392,22 @@ input.short { width: 70px; }
   .dayview { overflow-x: auto; }
   .field input.wide { min-width: 0; }
 }
+
+/* ---------- Login ---------- */
+.login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #f6c9a8; overflow: auto; padding: 20px; }
+.login .scene { position: fixed; inset: 0; width: 100%; height: 100%; }
+.login-card {
+  position: relative; width: min(420px, 100%); background: rgba(255,253,249,.9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-radius: 28px; padding: 28px 26px 18px; box-shadow: 0 20px 60px rgba(40,30,20,.25); display: flex; flex-direction: column; gap: 10px; animation: pop .25s ease-out;
+}
+.login-logo { font-size: 56px; text-align: center; line-height: 1; }
+.login-card h1 { text-align: center; font-size: 2.2rem; margin: 0; letter-spacing: -.01em; }
+.login-card > p { margin: 0 0 8px; }
+.login-actions, .login-form { display: flex; flex-direction: column; gap: 10px; }
+.login-form input { width: 100%; font-size: 1.05rem; }
+.btn.big { min-height: 56px; font-size: 1.1rem; border-radius: 16px; width: 100%; }
+.login-icon { font-size: 22px; }
+.login-or { text-align: center; color: var(--muted); font-size: .85rem; }
+.code-input { letter-spacing: .2em; text-transform: uppercase; }
+.login-msg { background: #eef6f3; border-radius: 12px; padding: 10px 12px; font-size: .95rem; }
+.login-skip { margin-top: 6px; color: var(--muted); font-weight: 500; font-size: .85rem; align-self: center; }

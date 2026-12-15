@@ -60,21 +60,21 @@ function House({ x, night }: { x: number; night: boolean }) {
   )
 }
 
-export function Scene({ season, part }: { season: Season; part: DayPart }) {
+export function Scene({ season, part, tall }: { season: Season; part: DayPart; tall?: boolean }) {
   const [skyTop, skyBottom] = SKY[part]
   const [g1, g2] = GROUND[season]
   const night = part === 'nat'
   const showSun = !night
   const sunPos = { morgen: [140, 110], formiddag: [300, 60], eftermiddag: [620, 60], aften: [860, 120], nat: [0, 0] }[part]
   return (
-    <svg className="scene" viewBox="0 0 1000 220" preserveAspectRatio="xMidYMid slice" aria-hidden>
+    <svg className="scene" viewBox={tall ? '0 -420 1000 640' : '0 0 1000 220'} preserveAspectRatio={tall ? 'xMidYMax slice' : 'xMidYMid slice'} aria-hidden>
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={skyTop} />
           <stop offset="1" stopColor={skyBottom} />
         </linearGradient>
       </defs>
-      <rect width="1000" height="220" fill="url(#sky)" />
+      <rect y={tall ? -420 : 0} width="1000" height={tall ? 640 : 220} fill="url(#sky)" />
       {night && (
         <g fill="#fff">
           {[[80, 40], [200, 80], [330, 30], [450, 70], [560, 25], [690, 60], [930, 45], [880, 95], [130, 110]].map(([x, y], i) => (

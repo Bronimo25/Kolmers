@@ -13,7 +13,7 @@ Familietavle til tablet (og telefon) for familien Kolmers. Kører på **kolmers.
 | 🍽️ **Madplan** | Ugens retter med opskrift, forslag fra Claude, og indkøbsliste |
 | 🗓️ **Årshjul** | Hvad skal huskes i hvilken måned (vinterdæk, forskudsopgørelse …) med flueben pr. år |
 | 🐷 **Lommepenge** | Brugepenge og sparegris pr. barn, ugepenge med fast opsparings-procent, sparemål |
-| ⚙️ **Indstillinger** | Login/deling, familien, vagttyper, kalender-links, vejr, voksen-kode, backup |
+| ⚙️ **Indstillinger** | Login/deling, Face ID (passkeys), familien, vagttyper, kalender-links, vejr, voksen-kode, backup |
 
 ## Teknik
 
@@ -37,11 +37,17 @@ npm run dev
 1. GitHub → Settings → Pages → Source: **GitHub Actions**.
 2. DNS hos bronimo.dk: `CNAME kolmers → bronimo25.github.io`.
 3. `public/CNAME` indeholder allerede `kolmers.bronimo.dk`. Hvert push til `main` bygger og udgiver.
-4. Supabase → Authentication → URL Configuration: tilføj `https://kolmers.bronimo.dk` under Redirect URLs (bruges til bekræftelses-mails).
+4. Supabase → Authentication → URL Configuration: tilføj `https://kolmers.bronimo.dk` under Redirect URLs (bruges til bekræftelses-mails og "glemt adgangskode").
+5. Supabase → Authentication → **Passkeys**: slå "Enable Passkey authentication" til med
+   - Relying Party Display Name: `Kolmers`
+   - Relying Party ID: `kolmers.bronimo.dk`
+   - Relying Party Origins: `https://kolmers.bronimo.dk`
+
+   (Skift ikke RP ID senere: så holder de oprettede passkeys op med at virke.)
 
 ## Første opstart på tavlen
 
 1. Åbn kolmers.bronimo.dk på tabletten → Del → "Føj til hjemmeskærm".
 2. Familien (Christina, Mikkel, Andreas og Anton) er lagt ind på forhånd. Farver og emojis kan rettes under Indstillinger.
-3. Indstillinger → Sky og deling → opret konto → "Opret familie". Familiekoden bruges på telefonerne.
+3. Login-siden: "Ny her? Opret konto" → bekræft e-mail → log ind → "Opret familie". Derefter tilbydes Face ID, så næste login sker med ansigtet. Familiekoden (under Indstillinger) bruges på telefonerne.
 4. Tilføj kalender-links (Viggo m.fl.), vælg by til vejret og sæt evt. en voksen-kode.

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { usePeople, useSettings, updateSettings } from '../lib/hooks'
 import { put, remove, exportAll, importAll, useSyncStatus } from '../lib/store'
-import { useAuth, createFamily, joinFamily } from '../lib/auth'
+import { useAuth, createFamily, joinFamily, setSkippedLogin, passkeysSupported, listPasskeys, registerPasskey, deletePasskey, type PasskeyInfo } from '../lib/auth'
+import { biometricName } from './Login'
 import { supabase } from '../lib/supabase'
 import { addFeed, deleteFeed, listFeeds, type Feed } from '../lib/ical'
 import { searchPlace } from '../lib/weather'
@@ -30,8 +31,6 @@ export function SettingsView() {
 function CloudSection() {
   const { session, family, ready, error } = useAuth()
   const sync = useSyncStatus()
-  const [email, setEmail] = useState('')
-  const [pw, setPw] = useState('')
   const [name, setName] = useState('')
   const [famName, setFamName] = useState('Kolmers')
   const [code, setCode] = useState('')
@@ -47,22 +46,8 @@ function CloudSection() {
       {!ready && <p className="muted">Henter…</p>}
       {ready && !session && (
         <>
-          <p className="muted">Tavlen virker uden login, men så ligger alt kun på denne enhed. Log ind for at dele med telefonerne, hente kalender-links og få madforslag fra Claude.</p>
-          <div className="row gap wrap">
-            <Field label="E-mail"><input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-            <Field label="Adgangskode"><input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-          </div>
-          <div className="row gap">
-            <button className="btn primary" disabled={busy || !email || !pw} onClick={() => run(async () => {
-              const { error } = await supabase!.auth.signInWithPassword({ email, password: pw })
-              if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Forkert e-mail eller adgangskode' : error.message)
-            })}>Log ind</button>
-            <button className="btn" disabled={busy || !email || pw.length < 6} onClick={() => run(async () => {
-              const { data, error } = await supabase!.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin } })
-              if (error) throw new Error(error.message)
-              if (!data.session) toast('Tjek din e-mail og bekræft kontoen, og log så ind her')
-            })}>Opret konto</button>
-          </div>
+          <p className="muted">Tavlen bruges lige nu uden login, så alt ligger kun på denne enhed. Log ind for at dele med telefonerne, hente kalender-links og få madforslag fra Claude.</p>
+          <button className="btn primary" onClick={() => { setSkippedLogin(false); location.reload() }}>Gå til login</button>
         </>
       )}
       {ready && session && !family && (
@@ -85,6 +70,7 @@ function CloudSection() {
           <p>✅ Forbundet til familien <strong>{family.name}</strong> som {session.user.email}.</p>
           <p>Familiekode til andre enheder: <code className="code">{family.invite_code}</code></p>
           <p className="muted small">Status: {({ local: 'kun lokalt', syncing: 'synkroniserer…', online: 'synkroniseret', offline: 'offline, gemmer lokalt', error: 'fejl' } as const)[sync.status]}{sync.pending ? ` · ${sync.pending} ændringer venter` : ''}{sync.message ? ` · ${sync.message}` : ''}</p>
+          <PasskeySection />
           <button className="btn ghost" onClick={() => supabase!.auth.signOut()}>Log ud</button>
         </>
       )}
@@ -292,5 +278,30 @@ function DataSection() {
         }} /></label>
       </div>
     </section>
+  )
+}
+
+function PasskeySection() {
+  const [keys, setKeys] = useState<PasskeyInfo[] | null>(null)
+  const [err, setErr] = useState('')
+  const bio = biometricName()
+  const reload = () => listPasskeys().then(setKeys).catch((e) => setErr(e.message))
+  useEffect(() => { reload() }, [])
+  if (!passkeysSupported()) return null
+  return (
+    <div className="field">
+      <span>Log ind med {bio} (passkeys)</span>
+      {keys && keys.length === 0 && <p className="muted small">Ingen endnu.</p>}
+      <ul className="edit-list">
+        {(keys ?? []).map((k) => (
+          <li key={k.id}>
+            <span className="grow">🔑 {k.friendly_name || 'Passkey'} <span className="muted small">· oprettet {new Date(k.created_at).toLocaleDateString('da-DK')}{k.last_used_at ? ` · brugt ${new Date(k.last_used_at).toLocaleDateString('da-DK')}` : ''}</span></span>
+            <button className="icon-btn" aria-label="Fjern" onClick={() => deletePasskey(k.id).then(reload).catch((e) => toast(e.message))}>✕</button>
+          </li>
+        ))}
+      </ul>
+      <div><button className="btn" onClick={() => registerPasskey().then(() => { toast(`${bio} er slået til 🙂`); reload() }).catch((e) => toast(e.message))}>+ Tilføj {bio} på denne enhed</button></div>
+      {err && <p className="muted small">{err}</p>}
+    </div>
   )
 }

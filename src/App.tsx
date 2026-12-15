@@ -10,6 +10,9 @@ import { SettingsView } from './views/Settings'
 import { PinDialog, Toaster } from './components/ui'
 import { useSettings } from './lib/hooks'
 import { useSyncStatus } from './lib/store'
+import { useAuth, skippedLogin, passkeysSupported } from './lib/auth'
+import { supabase } from './lib/supabase'
+import { Login, PasskeyOffer } from './views/Login'
 
 export type Tab = 'idag' | 'kalender' | 'rutiner' | 'todo' | 'mad' | 'aarshjul' | 'lommepenge' | 'indstillinger'
 
@@ -33,6 +36,9 @@ export default function App() {
   const [tab, setTabState] = useState<Tab>(initialTab)
   const settings = useSettings()
   const sync = useSyncStatus()
+  const auth = useAuth()
+  const [skipped, setSkipped] = useState(skippedLogin)
+  const [offerClosed, setOfferClosed] = useState(() => !!localStorage.getItem('kolmers:passkeyOffer') || !!localStorage.getItem('kolmers:hasPasskey'))
   const lastTouch = useRef(Date.now())
   const [awake, setAwake] = useState(false)
   const wakeLock = useRef<WakeLockSentinel | null>(null)
@@ -71,6 +77,13 @@ export default function App() {
   const syncIcon = { local: '💾', syncing: '🔄', online: '☁️', offline: '📴', error: '⚠️' }[sync.status]
   const syncText = { local: 'Gemmes kun på denne enhed', syncing: 'Synkroniserer', online: 'Synkroniseret', offline: 'Offline', error: `Fejl: ${sync.message}` }[sync.status]
 
+  if (supabase && auth.ready && ((!auth.session && !skipped) || (auth.session && !auth.family))) {
+    return <><Login session={auth.session} onSkip={() => setSkipped(true)} /><Toaster /></>
+  }
+  if (supabase && !auth.ready && !skipped) return <div className="login" />
+
+  const offerPasskey = !!auth.family && !offerClosed && passkeysSupported()
+
   return (
     <div className="app">
       <nav className="rail" aria-label="Faner">
@@ -102,6 +115,7 @@ export default function App() {
         {tab === 'indstillinger' && <SettingsView />}
       </main>
       <PinDialog />
+      {offerPasskey && <PasskeyOffer onClose={() => setOfferClosed(true)} />}
       <Toaster />
     </div>
   )
