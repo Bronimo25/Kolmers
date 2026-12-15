@@ -5,7 +5,7 @@ import { Scene } from '../components/Scene'
 import { dayPart, seasonOf, todayIso } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import {
-  createFamily, joinFamily, passkeysSupported, registerPasskey, setSkippedLogin, signInWithPasskey,
+  createFamily, joinFamily, supportFamily, passkeysSupported, registerPasskey, setSkippedLogin, signInWithPasskey,
 } from '../lib/auth'
 import { Modal } from '../components/ui'
 
@@ -100,6 +100,9 @@ export function Login({ session, onSkip }: { session: Session | null; onSkip: ()
               <input className="grow code-input" placeholder="Familiekode" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
               <button className="btn" disabled={busy || !name || code.length < 6} onClick={() => run(() => joinFamily(code, name))}>Tilslut</button>
             </div>
+            <button className="link-btn" disabled={busy || !name || code.length < 6} onClick={() => run(() => supportFamily(code, name))}>
+              🛟 Jeg er hjælper (support) og vil bare kunne se og hjælpe
+            </button>
             <button className="link-btn" onClick={() => supabase!.auth.signOut()}>Log ud</button>
           </div>
         )}

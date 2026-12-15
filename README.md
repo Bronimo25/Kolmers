@@ -25,6 +25,12 @@ Familietavle til tablet (og telefon) for familien Kolmers. Kører på **kolmers.
   - Madforslag: edge function `kolmers-madplan` (i `supabase/functions/`) kalder Claude. Kræver secret `ANTHROPIC_API_KEY` i Supabase. Loft pr. familie: `families.ai_monthly_cap` (standard 8 kald/md.).
 - Vejr fra Open-Meteo (gratis, ingen nøgle).
 
+## Hjælper (support)
+
+En bruger kan få adgang til en anden families tavle uden at blive medlem eller vist som person (fx Rune, der hjælper Christina):
+Indstillinger → Sky og deling → "Hjælp en anden familie" → familiekoden. Har man både sin egen familie og er hjælper et andet sted, skifter man under "Vis familie".
+Familiens medlemmer ser hjælperne under Indstillinger og kan fjerne adgangen. Tabellen hedder `family_supporters`, og `is_member()` giver hjælpere samme adgang som medlemmer.
+
 ## Kør lokalt
 
 ```bash

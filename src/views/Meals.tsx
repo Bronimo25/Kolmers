@@ -26,7 +26,7 @@ export function Meals() {
     if (!family) { toast('Madforslag kræver, at tavlen er logget ind (Indstillinger → Sky)'); return }
     setBusy(dates.length > 1 ? 'week' : dates[0])
     try {
-      const res = await suggestMeals(dates, { persons: settings.mealPersons, prefs: settings.mealPrefs, wishes })
+      const res = await suggestMeals(dates, { persons: settings.mealPersons, prefs: settings.mealPrefs, wishes, familyId: family.id })
       toast(`${res.length} ${res.length === 1 ? 'ret' : 'retter'} klar 🍽️`)
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Noget gik galt')

@@ -41,7 +41,7 @@ export function feedsChanged() {
 /** Henter iCal-begivenheder for et tidsrum (fra/til som YYYY-MM-DD, til eksklusiv) */
 export function useIcal(from: string, to: string): { events: IcalEvent[]; failed: number; loading: boolean } {
   const { session, family } = useAuth()
-  const key = `${from}|${to}`
+  const key = `${family?.id ?? ''}|${from}|${to}`
   const [, force] = useState(0)
   const [loading, setLoading] = useState(false)
 
@@ -59,12 +59,16 @@ export function useIcal(from: string, to: string): { events: IcalEvent[]; failed
     setLoading(true)
     const fromD = new Date(from + 'T00:00:00')
     const toD = new Date(to + 'T00:00:00')
-    supabase.functions
-      .invoke('calendar-feeds', { body: { from: fromD.toISOString(), to: toD.toISOString() } })
-      .then(({ data, error }) => {
+    Promise.all([
+      supabase.functions.invoke('calendar-feeds', { body: { from: fromD.toISOString(), to: toD.toISOString(), family_id: family.id } }),
+      supabase.from('calendar_feeds').select('id').eq('family_id', family.id),
+    ])
+      .then(([{ data, error }, feedRes]) => {
         if (cancelled) return
         if (!error && data) {
-          const events = (data.events as Omit<IcalEvent, 'feedId'>[]).map((e) => ({ ...e, feedId: e.id.split(':')[0] }))
+          // En hjælper kan se flere familiers kalendere: vis kun den valgte families
+          const mine = new Set((feedRes.data ?? []).map((f: { id: string }) => f.id))
+          const events = (data.events as Omit<IcalEvent, 'feedId'>[]).map((e) => ({ ...e, feedId: e.id.split(':')[0] })).filter((e) => mine.has(e.feedId))
           mem.set(key, { at: Date.now(), events, failed: data.failed ?? 0 })
           saveCache()
         }
@@ -77,9 +81,9 @@ export function useIcal(from: string, to: string): { events: IcalEvent[]; failed
   return { events: hit?.events ?? [], failed: hit?.failed ?? 0, loading }
 }
 
-export async function listFeeds(): Promise<Feed[]> {
+export async function listFeeds(familyId: string): Promise<Feed[]> {
   if (!supabase) return []
-  const { data, error } = await supabase.from('calendar_feeds').select('id,name,url,color').order('created_at')
+  const { data, error } = await supabase.from('calendar_feeds').select('id,name,url,color').eq('family_id', familyId).order('created_at')
   if (error) throw new Error(error.message)
   return data as Feed[]
 }

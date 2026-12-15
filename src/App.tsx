@@ -87,7 +87,7 @@ export default function App() {
   return (
     <div className="app">
       <nav className="rail" aria-label="Faner">
-        <div className="rail-logo" title={settings.familyName}>🏡<span>{settings.familyName}</span></div>
+        <div className="rail-logo" title={settings.familyName}>🏡<span>{auth.family?.name ?? settings.familyName}</span>{auth.family?.role === 'supporter' && <span className="support-badge">🛟 Hjælper</span>}</div>
         {TABS.map((t) => (
           <button key={t.id} className={`rail-btn ${tab === t.id ? 'on' : ''} ${t.id === 'indstillinger' ? 'rail-settings' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
             <span className="rail-icon">{t.icon}</span>

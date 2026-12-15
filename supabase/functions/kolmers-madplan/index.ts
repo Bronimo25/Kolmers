@@ -58,14 +58,23 @@ Deno.serve(async (req) => {
   const { data: { user } } = await userClient.auth.getUser()
   if (!user) return json({ error: 'Du skal være logget ind' }, 401)
 
+  let body: { familyId?: string; dates?: string[]; wishes?: string; persons?: number; recent?: string[]; prefs?: string } = {}
+  try { body = await req.json() } catch { /* tomt */ }
+
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-  const { data: member } = await admin.from('family_members').select('family_id').eq('user_id', user.id).maybeSingle()
-  if (!member) return json({ error: 'Ingen familie fundet' }, 404)
-  const familyId = member.family_id as string
+  // Familien appen viser (medlem eller hjælper), ellers brugerens egen familie
+  let familyId = ''
+  if (body.familyId) {
+    const { data: ok } = await userClient.rpc('is_member', { fid: body.familyId })
+    if (ok) familyId = body.familyId
+  }
+  if (!familyId) {
+    const { data: member } = await admin.from('family_members').select('family_id').eq('user_id', user.id).maybeSingle()
+    if (!member) return json({ error: 'Ingen familie fundet' }, 404)
+    familyId = member.family_id as string
+  }
   const { data: family } = await admin.from('families').select('household_size, meal_prefs, ai_monthly_cap').eq('id', familyId).single()
 
-  let body: { dates?: string[]; wishes?: string; persons?: number; recent?: string[]; prefs?: string } = {}
-  try { body = await req.json() } catch { /* tomt */ }
   const dates = (body.dates ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 7)
   if (!dates.length) return json({ error: 'Ingen datoer' }, 400)
 

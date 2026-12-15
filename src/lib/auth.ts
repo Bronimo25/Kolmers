@@ -3,11 +3,12 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { connect, disconnect } from './store'
 
-export interface Family { id: string; name: string; invite_code: string }
+export interface Family { id: string; name: string; invite_code: string; role: 'member' | 'supporter' }
 
-interface AuthState { ready: boolean; session: Session | null; family: Family | null; error: string }
+interface AuthState { ready: boolean; session: Session | null; family: Family | null; families: Family[]; error: string }
 
-let current: AuthState = { ready: !supabase, session: null, family: null, error: '' }
+let current: AuthState = { ready: !supabase, session: null, family: null, families: [], error: '' }
+const FAMILY_KEY = 'kolmers:familyId'
 const subs = new Set<(s: AuthState) => void>()
 function set(patch: Partial<AuthState>) {
   current = { ...current, ...patch }
@@ -16,15 +17,52 @@ function set(patch: Partial<AuthState>) {
 
 export async function loadFamily() {
   if (!supabase || !current.session) return
-  const { data, error } = await supabase
-    .from('family_members')
-    .select('family_id, families(id, name, invite_code)')
-    .eq('user_id', current.session.user.id)
-    .maybeSingle()
-  if (error) { set({ error: error.message, ready: true }); return }
-  const fam = (data?.families ?? null) as unknown as Family | null
-  set({ family: fam, ready: true, error: '' })
+  const uidv = current.session.user.id
+  const [mem, sup] = await Promise.all([
+    supabase.from('family_members').select('families(id, name, invite_code)').eq('user_id', uidv),
+    supabase.from('family_supporters').select('families(id, name, invite_code)').eq('user_id', uidv),
+  ])
+  if (mem.error) { set({ error: mem.error.message, ready: true }); return }
+  const pick = (rows: unknown[] | null, role: Family['role']) =>
+    (rows ?? []).map((r) => (r as { families: Omit<Family, 'role'> | null }).families).filter(Boolean).map((f) => ({ ...f!, role }))
+  const families = [...pick(mem.data, 'member'), ...pick(sup.data, 'supporter')]
+  const wanted = localStorage.getItem(FAMILY_KEY)
+  const fam = families.find((f) => f.id === wanted) ?? families.find((f) => f.role === 'member') ?? families[0] ?? null
+  set({ family: fam, families, ready: true, error: '' })
   if (fam) connect(fam.id)
+}
+
+/** Skift mellem familier (fx Runes egen og Kolmers, som han hjælper) */
+export function switchFamily(id: string) {
+  const fam = current.families.find((f) => f.id === id)
+  if (!fam) return
+  localStorage.setItem(FAMILY_KEY, id)
+  set({ family: fam })
+  connect(id)
+}
+
+/** Bliv hjælper for en anden familie med deres familiekode */
+export async function supportFamily(code: string, name: string) {
+  if (!supabase) throw new Error('Ingen forbindelse')
+  const { data, error } = await supabase.rpc('support_family', { code, member_name: name })
+  if (error) throw new Error(error.message.includes('invalid_code') ? 'Koden passer ikke' : error.message)
+  localStorage.setItem(FAMILY_KEY, data as string)
+  await loadFamily()
+}
+
+export interface Supporter { user_id: string; display_name: string; created_at: string }
+
+export async function listSupporters(familyId: string): Promise<Supporter[]> {
+  if (!supabase) return []
+  const { data } = await supabase.from('family_supporters').select('user_id, display_name, created_at').eq('family_id', familyId)
+  return (data ?? []) as Supporter[]
+}
+
+export async function removeSupporter(familyId: string, userId: string) {
+  if (!supabase) return
+  const { error } = await supabase.from('family_supporters').delete().eq('family_id', familyId).eq('user_id', userId)
+  if (error) throw new Error(error.message)
+  if (userId === current.session?.user.id) { localStorage.removeItem(FAMILY_KEY); await loadFamily() }
 }
 
 if (supabase) {
@@ -35,7 +73,7 @@ if (supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
     const prev = current.session?.user.id
     set({ session })
-    if (event === 'SIGNED_OUT') { set({ family: null }); disconnect() }
+    if (event === 'SIGNED_OUT') { set({ family: null, families: [] }); disconnect() }
     else if (session && session.user.id !== prev) loadFamily()
   })
 }
@@ -60,7 +98,7 @@ export async function createFamily(name: string, memberName: string) {
 export async function joinFamily(code: string, memberName: string) {
   if (!supabase) throw new Error('Ingen forbindelse')
   const { error } = await supabase.rpc('join_family', { code, member_name: memberName })
-  if (error) throw new Error(error.message === 'invalid_code' ? 'Koden passer ikke' : error.message)
+  if (error) throw new Error(error.message.includes('invalid_code') ? 'Koden passer ikke' : error.message.includes('already_in_family') ? 'Du er allerede med i en familie. Brug "Hjælp en familie" i stedet.' : error.message)
   await loadFamily()
 }
 

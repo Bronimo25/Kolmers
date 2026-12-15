@@ -204,17 +204,20 @@ async function pullAll(fid: string): Promise<RemoteRow[]> {
 /** Forbind lageret til en familie i Supabase */
 export async function connect(fid: string) {
   if (!supabase) return
+  // Send ventende ændringer til den familie, de hører til, før der skiftes
+  if (familyId && familyId !== fid && pending.size) await flush()
+  if (familyId && familyId !== fid) pending.clear()
   familyId = fid
   setStatus('syncing')
   try {
     const remote = await pullAll(fid)
     if (meta.linkedFamily !== fid) {
-      if (remote.filter((r) => !r.deleted).length === 0) {
-        // Ny familie i skyen: send alt det lokale op
+      if (remote.filter((r) => !r.deleted).length === 0 && meta.linkedFamily === null) {
+        // Første gang tavlen kobles til en ny, tom familie: send alt det lokale op
         for (const [coll, rows] of Object.entries(state)) for (const id of Object.keys(rows)) pending.add(`${coll}\u0000${id}`)
         for (const rows of Object.values(state)) for (const r of Object.values(rows)) r.updated_at = new Date().toISOString()
       } else {
-        // Familien har allerede data: brug skyens udgave
+        // Familien har allerede data (eller vi skifter familie): brug skyens udgave
         state = {}
         pending.clear()
         remote.forEach(applyRemote)

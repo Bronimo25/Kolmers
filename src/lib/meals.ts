@@ -6,7 +6,7 @@ import type { Meal, ShoppingItem } from './types'
 
 export const CATEGORIES = ['Frugt og grønt', 'Kød og fisk', 'Mejeri', 'Brød', 'Kolonial', 'Frost', 'Andet']
 
-export async function suggestMeals(dates: string[], opts: { persons: number; prefs: string; wishes: string }): Promise<Meal[]> {
+export async function suggestMeals(dates: string[], opts: { persons: number; prefs: string; wishes: string; familyId?: string }): Promise<Meal[]> {
   if (!supabase) throw new Error('Ingen forbindelse')
   const recent = getAll('meals').filter((m) => m.date >= addDays(todayIso(), -21)).map((m) => m.dish)
   const { data, error } = await supabase.functions.invoke('kolmers-madplan', { body: { dates, ...opts, recent } })

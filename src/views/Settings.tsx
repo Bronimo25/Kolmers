@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePeople, useSettings, updateSettings } from '../lib/hooks'
 import { put, remove, exportAll, importAll, useSyncStatus } from '../lib/store'
-import { useAuth, createFamily, joinFamily, setSkippedLogin, passkeysSupported, listPasskeys, registerPasskey, deletePasskey, type PasskeyInfo } from '../lib/auth'
+import { useAuth, createFamily, joinFamily, supportFamily, switchFamily, listSupporters, removeSupporter, type Supporter, setSkippedLogin, passkeysSupported, listPasskeys, registerPasskey, deletePasskey, type PasskeyInfo } from '../lib/auth'
 import { biometricName } from './Login'
 import { supabase } from '../lib/supabase'
 import { addFeed, deleteFeed, listFeeds, type Feed } from '../lib/ical'
@@ -67,8 +67,9 @@ function CloudSection() {
       )}
       {ready && session && family && (
         <>
-          <p>✅ Forbundet til familien <strong>{family.name}</strong> som {session.user.email}.</p>
+          <p>✅ Forbundet til familien <strong>{family.name}</strong> som {session.user.email}{family.role === 'supporter' ? ' (hjælper)' : ''}.</p>
           <p>Familiekode til andre enheder: <code className="code">{family.invite_code}</code></p>
+          <FamiliesSection />
           <p className="muted small">Status: {({ local: 'kun lokalt', syncing: 'synkroniserer…', online: 'synkroniseret', offline: 'offline, gemmer lokalt', error: 'fejl' } as const)[sync.status]}{sync.pending ? ` · ${sync.pending} ændringer venter` : ''}{sync.message ? ` · ${sync.message}` : ''}</p>
           <PasskeySection />
           <button className="btn ghost" onClick={() => supabase!.auth.signOut()}>Log ud</button>
@@ -168,7 +169,7 @@ function FeedsSection() {
   const [url, setUrl] = useState('')
   const [color, setColor] = useState('#6b7fd7')
   const [who, setWho] = useState('')
-  const reload = () => { listFeeds().then(setFeeds).catch((e) => toast(e.message)) }
+  const reload = () => { listFeeds(family!.id).then(setFeeds).catch((e) => toast(e.message)) }
   useEffect(() => { if (family) reload() }, [family])
 
   return (
@@ -203,7 +204,7 @@ function FeedsSection() {
             <button className="btn primary" disabled={!name || !url} onClick={async () => {
               try {
                 await addFeed(family.id, name, url, color)
-                const list = await listFeeds()
+                const list = await listFeeds(family.id)
                 const added = list.find((f) => !feeds.some((o) => o.id === f.id))
                 if (added && who) updateSettings({ feedPeople: { ...s.feedPeople, [added.id]: who } })
                 setFeeds(list); setName(''); setUrl('')
@@ -303,5 +304,55 @@ function PasskeySection() {
       <div><button className="btn" onClick={() => registerPasskey().then(() => { toast(`${bio} er slået til 🙂`); reload() }).catch((e) => toast(e.message))}>+ Tilføj {bio} på denne enhed</button></div>
       {err && <p className="muted small">{err}</p>}
     </div>
+  )
+}
+
+function FamiliesSection() {
+  const { family, families, session } = useAuth()
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [supporters, setSupporters] = useState<Supporter[]>([])
+  const reload = () => { if (family) listSupporters(family.id).then(setSupporters) }
+  useEffect(reload, [family])
+  if (!family) return null
+  return (
+    <>
+      {families.length > 1 && (
+        <Field label="Vis familie">
+          <div className="chip-row">
+            {families.map((f) => (
+              <button key={f.id} className={`chip ${f.id === family.id ? 'chip-on' : ''}`} onClick={() => switchFamily(f.id)}>
+                {f.role === 'supporter' ? '🛟' : '🏠'} {f.name}
+              </button>
+            ))}
+          </div>
+        </Field>
+      )}
+      {supporters.length > 0 && (
+        <div className="field"><span>Hjælpere med adgang</span>
+          <ul className="edit-list">
+            {supporters.map((h) => (
+              <li key={h.user_id}>
+                <span className="grow">🛟 {h.display_name || 'Hjælper'} <span className="muted small">· siden {new Date(h.created_at).toLocaleDateString('da-DK')}</span></span>
+                {(family.role === 'member' || h.user_id === session?.user.id) && (
+                  <button className="btn ghost" onClick={() => removeSupporter(family.id, h.user_id).then(reload).catch((e) => toast(e.message))}>
+                    {h.user_id === session?.user.id ? 'Forlad' : 'Fjern adgang'}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <details className="help">
+        <summary>Hjælp en anden familie (support)</summary>
+        <p className="muted small">Med familiens kode får du adgang til deres tavle uden at blive vist som person. Familien kan altid fjerne adgangen igen.</p>
+        <div className="row gap wrap">
+          <Field label="Dit navn"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Fx Rune" /></Field>
+          <Field label="Familiekode"><input value={code} maxLength={6} onChange={(e) => setCode(e.target.value.toUpperCase())} /></Field>
+          <button className="btn" disabled={!name || code.length < 6} onClick={() => supportFamily(code, name).then(() => { toast('Du har nu adgang som hjælper 🛟'); setCode('') }).catch((e) => toast(e.message))}>Få adgang</button>
+        </div>
+      </details>
+    </>
   )
 }
