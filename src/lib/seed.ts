@@ -55,10 +55,10 @@ export function seedIfEmpty() {
   if (!isEmpty()) return
   const t = todayIso()
   const people: Person[] = [
-    { id: 'mor', name: 'Mor', emoji: '👩', color: PALETTE[0], role: 'adult', order: 0, inCalendar: true },
+    { id: 'christina', name: 'Christina', emoji: '👩', color: PALETTE[0], role: 'adult', order: 0, inCalendar: true },
     { id: 'mikkel', name: 'Mikkel', emoji: '👨', color: PALETTE[1], role: 'adult', order: 1, inCalendar: true },
     { id: 'andreas', name: 'Andreas', emoji: '🧒', color: PALETTE[2], role: 'child', order: 2, inCalendar: true },
-    { id: 'barn2', name: 'Barn 2', emoji: '👧', color: PALETTE[3], role: 'child', order: 3, inCalendar: true },
+    { id: 'anton', name: 'Anton', emoji: '👦', color: PALETTE[3], role: 'child', order: 3, inCalendar: true },
   ]
   // Næste tirsdag til skraldespanden, som eksempel
   const mon = startOfWeek(t)
@@ -97,7 +97,7 @@ export function seedIfEmpty() {
   ]
   const money_setup: MoneySetup[] = [
     { id: 'andreas', weekly: 30, savePct: 20, lastPaid: null },
-    { id: 'barn2', weekly: 20, savePct: 20, lastPaid: null },
+    { id: 'anton', weekly: 20, savePct: 20, lastPaid: null },
   ]
   const money_goals: MoneyGoal[] = [
     { id: 'goal-andreas', personId: 'andreas', title: 'Noget at spare op til', emoji: '🎯', target: 300 },
@@ -108,7 +108,7 @@ export function seedIfEmpty() {
   }
   seed({
     people,
-    routines: [...kidRoutines('andreas', 'andreas'), ...kidRoutines('barn2', 'barn2', true)],
+    routines: [...kidRoutines('andreas', 'andreas'), ...kidRoutines('anton', 'anton', true)],
     todos,
     yearwheel,
     money_setup,

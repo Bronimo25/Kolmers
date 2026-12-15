@@ -42,6 +42,6 @@ npm run dev
 ## Første opstart på tavlen
 
 1. Åbn kolmers.bronimo.dk på tabletten → Del → "Føj til hjemmeskærm".
-2. Indstillinger → ret navne i Familien (der står "Mor" og "Barn 2" som pladsholdere).
+2. Familien (Christina, Mikkel, Andreas og Anton) er lagt ind på forhånd. Farver og emojis kan rettes under Indstillinger.
 3. Indstillinger → Sky og deling → opret konto → "Opret familie". Familiekoden bruges på telefonerne.
 4. Tilføj kalender-links (Viggo m.fl.), vælg by til vejret og sæt evt. en voksen-kode.

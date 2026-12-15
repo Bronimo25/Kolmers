@@ -69,7 +69,7 @@ function CloudSection() {
         <>
           <p>Logget ind som <strong>{session.user.email}</strong>. Opret familien, eller tilslut med en kode fra en anden enhed.</p>
           <div className="row gap wrap">
-            <Field label="Dit navn"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Fx Mor" /></Field>
+            <Field label="Dit navn"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Fx Christina" /></Field>
             <Field label="Familiens navn"><input value={famName} onChange={(e) => setFamName(e.target.value)} /></Field>
             <button className="btn primary" disabled={busy || !name || !famName} onClick={() => run(() => createFamily(famName, name))}>Opret familie</button>
           </div>
