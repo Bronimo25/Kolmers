@@ -12,7 +12,7 @@ import { useSettings } from './lib/hooks'
 import { useSyncStatus } from './lib/store'
 import { useAuth, skippedLogin, platformPasskeyAvailable } from './lib/auth'
 import { supabase } from './lib/supabase'
-import { Login, PasskeyOffer } from './views/Login'
+import { Login, NewPassword, PasskeyOffer } from './views/Login'
 
 export type Tab = 'idag' | 'kalender' | 'rutiner' | 'todo' | 'mad' | 'aarshjul' | 'lommepenge' | 'indstillinger'
 
@@ -79,6 +79,7 @@ export default function App() {
   const syncIcon = { local: '💾', syncing: '🔄', online: '☁️', offline: '📴', error: '⚠️' }[sync.status]
   const syncText = { local: 'Gemmes kun på denne enhed', syncing: 'Synkroniserer', online: 'Synkroniseret', offline: 'Offline', error: `Fejl: ${sync.message}` }[sync.status]
 
+  if (supabase && auth.recovery) return <><NewPassword /><Toaster /></>
   if (supabase && auth.ready && ((!auth.session && !skipped) || (auth.session && !auth.family))) {
     return <><Login session={auth.session} onSkip={() => setSkipped(true)} /><Toaster /></>
   }

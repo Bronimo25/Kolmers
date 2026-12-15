@@ -5,9 +5,11 @@ import { connect, disconnect } from './store'
 
 export interface Family { id: string; name: string; invite_code: string; role: 'member' | 'supporter' }
 
-interface AuthState { ready: boolean; session: Session | null; family: Family | null; families: Family[]; error: string }
+interface AuthState { ready: boolean; session: Session | null; family: Family | null; families: Family[]; error: string; recovery: boolean }
 
-let current: AuthState = { ready: !supabase, session: null, family: null, families: [], error: '' }
+// Kommer man ind via "glemt adgangskode"-linket, skal der vælges en ny adgangskode
+const recoveryInUrl = typeof location !== 'undefined' && /type=recovery/.test(location.hash + location.search)
+let current: AuthState = { ready: !supabase, session: null, family: null, families: [], error: '', recovery: recoveryInUrl }
 const FAMILY_KEY = 'kolmers:familyId'
 const subs = new Set<(s: AuthState) => void>()
 function set(patch: Partial<AuthState>) {
@@ -73,6 +75,7 @@ if (supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
     const prev = current.session?.user.id
     set({ session })
+    if (event === 'PASSWORD_RECOVERY') set({ recovery: true })
     if (event === 'SIGNED_OUT') { set({ family: null, families: [] }); disconnect() }
     else if (session && session.user.id !== prev) loadFamily()
   })
@@ -165,3 +168,11 @@ export async function deletePasskey(id: string) {
 const SKIP_KEY = 'kolmers:skipLogin'
 export function skippedLogin(): boolean { return localStorage.getItem(SKIP_KEY) === '1' }
 export function setSkippedLogin(v: boolean) { if (v) localStorage.setItem(SKIP_KEY, '1'); else localStorage.removeItem(SKIP_KEY) }
+
+export async function setNewPassword(password: string) {
+  if (!supabase) throw new Error('Ingen forbindelse')
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw new Error(/same/i.test(error.message) ? 'Vælg en anden adgangskode end den gamle' : /weak|short|least/i.test(error.message) ? 'Adgangskoden er for svag. Brug mindst 6 tegn.' : error.message)
+  set({ recovery: false })
+  history.replaceState(null, '', location.pathname)
+}
