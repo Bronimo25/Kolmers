@@ -2,6 +2,7 @@
 import type { Person, Routine, Settings, Todo, YearItem, MoneySetup, MoneyGoal, ShiftPreset } from './types'
 import { addDays, startOfWeek, todayIso } from './dates'
 import { isEmpty, seed } from './store'
+import { DEFAULT_REWARDS, REWARD_SUGGESTIONS } from './rewards'
 
 export const PALETTE = ['#e07a5f', '#3d8a7a', '#6b7fd7', '#e2a93b', '#b8607e', '#5a9a4a', '#8a6fb8', '#4a8fb8']
 
@@ -105,6 +106,7 @@ export function seedIfEmpty() {
   const settings: Settings = {
     id: 'main', familyName: 'Kolmers', pin: '', shiftPresets: DEFAULT_PRESETS, feedPeople: {},
     weatherPlace: null, workPersonIds: ['mikkel'], dayStart: 6, dayEnd: 22, idleReturnMinutes: 5, mealPrefs: '', mealPersons: 4,
+    rewards: DEFAULT_REWARDS,
   }
   seed({
     people,
@@ -114,5 +116,7 @@ export function seedIfEmpty() {
     money_setup,
     money_goals,
     settings: [settings],
+    rewards: REWARD_SUGGESTIONS.map((r, i) => ({ ...r, id: `rw${i + 1}`, order: i })),
+    family_goals: [{ id: 'fg1', title: 'Pizzaaften', emoji: '🍕', target: 150, startedAt: new Date().toISOString(), doneAt: null }],
   })
 }

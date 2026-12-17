@@ -413,3 +413,42 @@ input.short { width: 70px; }
 .login-skip { margin-top: 6px; color: var(--muted); font-weight: 500; font-size: .85rem; align-self: center; }
 
 .support-badge { margin-top: 4px; background: #fff1c2; color: #7a5a10 !important; border-radius: 99px; padding: 2px 8px; font-size: 11px !important; text-transform: none !important; letter-spacing: 0 !important; }
+
+/* ---------- Stjerner, badges og belønninger ---------- */
+.routine-score { display: flex; gap: 8px; font-weight: 800; font-size: 1rem; }
+.routine-score span { background: #fbf3e2; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+.step-stars { font-size: .8rem; font-weight: 800; color: #b98a1d; opacity: .8; }
+.score-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.score-card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 12px 14px; border-left: 6px solid var(--c); display: flex; flex-direction: column; gap: 8px; }
+.score-top { display: flex; align-items: center; gap: 10px; }
+.score-name { font-weight: 800; font-size: 1.1rem; flex: 1; }
+.score-big { font-weight: 900; font-size: 1.2rem; }
+.score-streak { font-size: .9rem; color: var(--muted); font-weight: 600; }
+.score-streak.cold { opacity: .7; }
+.score-goal { display: flex; flex-direction: column; gap: 4px; border: 0; background: #fbf5ea; border-radius: 14px; padding: 8px 10px; text-align: left; }
+.score-goal.ready { background: #fff1c9; }
+.score-goal .row { font-size: .9rem; font-weight: 700; }
+.score-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.family-goal { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 12px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+.family-goal.ready { background: #fff4d6; }
+.family-goal .progress > div { background: #e2a93b; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.badge { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 16px; background: #f6f1e8; text-align: center; font-weight: 700; font-size: .85rem; border: 2px solid transparent; }
+.badge .bd-emoji { font-size: 34px; }
+.badge.locked { opacity: .45; filter: grayscale(1); }
+.badge.bronze { border-color: #d29a6a; background: #fbeee2; }
+.badge.silver { border-color: #aab4bf; background: #f0f3f6; }
+.badge.gold { border-color: #e2b23b; background: #fff6d8; }
+.badge.diamond { border-color: #7fc4e8; background: #e6f5fd; }
+.badge.custom { border-color: #b8a0e0; background: #f3eefc; }
+.badge .bd-prog { font-size: .75rem; color: var(--muted); font-weight: 600; }
+.reward-list { display: flex; flex-direction: column; gap: 8px; }
+.reward-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #fbf5ea; }
+.reward-row .r-emoji { font-size: 28px; }
+.reward-row .r-title { flex: 1; font-weight: 700; }
+.reward-row .r-cost { font-weight: 800; white-space: nowrap; }
+.reward-row.goal { outline: 2px solid var(--accent); }
+.tx-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.tx-list li { display: flex; gap: 8px; align-items: center; }
+.tx-list .grow { flex: 1; }
+.badge-row { display: flex; gap: 4px; flex-wrap: wrap; font-size: 22px; }
