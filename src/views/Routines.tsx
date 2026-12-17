@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
-import { usePeople, useToday } from '../lib/hooks'
+import { usePeople, useSettings, useToday } from '../lib/hooks'
 import { put, remove, useCollection, getOne } from '../lib/store'
 import { activeOn, currentSlot, SLOTS } from '../lib/routines'
 import { RoutineCard } from '../components/RoutineCard'
+import { ScoreStrip } from '../components/Rewards'
+import { stepStars } from '../lib/rewards'
 import { Empty, EmojiPicker, Field, Modal, PersonPicker } from '../components/ui'
 import { withAdult } from '../lib/lock'
 import { uid } from '../lib/id'
@@ -35,6 +37,7 @@ export function Routines() {
         </div>
         <button className="btn primary push-right" onClick={() => create()}>+ Ny rutine</button>
       </div>
+      <ScoreStrip />
       {owners.length === 0 && <Empty emoji="🧒">Tilføj børnene under Indstillinger.</Empty>}
       <div className="routine-columns">
         {owners.map((p) => {
@@ -62,6 +65,7 @@ export function Routines() {
 
 function RoutineEditor({ routine, onClose }: { routine: Routine; onClose: () => void }) {
   const people = usePeople()
+  const starsOn = useSettings().rewards.mode === 'stars'
   const [r, setR] = useState<Routine>(routine)
   const [newText, setNewText] = useState('')
   const [newEmoji, setNewEmoji] = useState('⭐')
@@ -103,6 +107,7 @@ function RoutineEditor({ routine, onClose }: { routine: Routine; onClose: () => 
               <li key={s.id}>
                 <EmojiPicker value={s.emoji} onChange={(v) => set({ steps: r.steps.map((x) => (x.id === s.id ? { ...x, emoji: v } : x)) })} />
                 <input className="grow" value={s.text} onChange={(e) => set({ steps: r.steps.map((x) => (x.id === s.id ? { ...x, text: e.target.value } : x)) })} />
+                {starsOn && <label className="row gap-s small" title="Stjerner for punktet"><input type="number" min={0} max={20} style={{ width: 56 }} value={stepStars(s)} onChange={(e) => set({ steps: r.steps.map((x) => (x.id === s.id ? { ...x, stars: Math.max(0, +e.target.value) } : x)) })} />⭐</label>}
                 <button className="icon-btn" onClick={() => move(i, -1)} aria-label="Op">↑</button>
                 <button className="icon-btn" onClick={() => move(i, 1)} aria-label="Ned">↓</button>
                 <button className="icon-btn" onClick={() => set({ steps: r.steps.filter((x) => x.id !== s.id) })} aria-label="Fjern">✕</button>

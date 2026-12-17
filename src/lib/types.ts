@@ -9,6 +9,8 @@ export interface Person {
   order: number
   /** Vises som kolonne i kalenderen */
   inCalendar: boolean
+  /** Belønning barnet sparer op til (null = næste belønning) */
+  rewardGoalId?: string | null
 }
 
 export interface CalEvent {
@@ -51,6 +53,8 @@ export interface RoutineStep {
   id: string
   text: string
   emoji: string
+  /** Stjerner for punktet (standard 1) */
+  stars?: number
 }
 
 export interface Routine {
@@ -137,6 +141,67 @@ export interface Settings {
   idleReturnMinutes: number
   mealPrefs: string
   mealPersons: number
+  rewards: RewardSettings
+}
+
+/** off = kun flueben, badges = streaks og badges, stars = stjerner, belønninger og mål */
+export type RewardMode = 'off' | 'badges' | 'stars'
+
+export interface RewardSettings {
+  mode: RewardMode
+  /** Personer der ikke er med */
+  offFor: string[]
+  /** Morgenfrist, null = slået fra */
+  morningDeadline: string | null
+  morningBonus: number
+  streakEvery: number
+  streakBonus: number
+  familyGoalOn: boolean
+  /** Veksling til lommepenge: `stars` stjerner = `kr` kr., null = slået fra */
+  exchange: { stars: number; kr: number } | null
+}
+
+/** Stjerneposteringer ud over afkrydsninger: bonus, håndgivne, indløste og vekslede */
+export interface StarTx {
+  id: string
+  personId: string
+  date: string
+  stars: number
+  kind: 'morning' | 'streak' | 'manual' | 'redeem' | 'exchange'
+  note: string
+  rewardId?: string
+  createdAt: string
+}
+
+export interface Reward {
+  id: string
+  title: string
+  emoji: string
+  cost: number
+  personId: string | null
+  order: number
+}
+
+export type BadgeKind = 'step' | 'points' | 'streak' | 'days' | 'weekend'
+
+export interface CustomBadge {
+  id: string
+  title: string
+  emoji: string
+  kind: BadgeKind
+  /** `${routineId}|${stepId}` når kind = step */
+  stepKey?: string
+  need: number
+  personId: string | null
+}
+
+export interface FamilyGoal {
+  id: string
+  title: string
+  emoji: string
+  target: number
+  startedAt: string
+  doneAt: string | null
 }
 
 export interface Ingredient { name: string; quantity: string; category: string }
@@ -178,6 +243,10 @@ export interface Collections {
   settings: Settings
   meals: Meal
   shopping: ShoppingItem
+  stars: StarTx
+  rewards: Reward
+  badges: CustomBadge
+  family_goals: FamilyGoal
 }
 
 export type CollectionName = keyof Collections

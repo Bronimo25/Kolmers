@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePeople, useSettings, updateSettings } from '../lib/hooks'
-import { put, remove, exportAll, importAll, useSyncStatus } from '../lib/store'
+import { put, remove, exportAll, importAll, useSyncStatus, useCollection } from '../lib/store'
+import { REWARD_SUGGESTIONS, startFamilyGoal } from '../lib/rewards'
 import { useAuth, createFamily, joinFamily, supportFamily, switchFamily, listSupporters, removeSupporter, type Supporter, setSkippedLogin, passkeysSupported, listPasskeys, registerPasskey, deletePasskey, type PasskeyInfo } from '../lib/auth'
 import { biometricName } from './Login'
 import { supabase } from '../lib/supabase'
@@ -10,7 +11,7 @@ import { withAdult, lockNow } from '../lib/lock'
 import { uid } from '../lib/id'
 import { PALETTE } from '../lib/seed'
 import { EmojiPicker, Field, toast } from '../components/ui'
-import type { Person, ShiftPreset } from '../lib/types'
+import type { BadgeKind, Person, RewardSettings, ShiftPreset } from '../lib/types'
 
 export function SettingsView() {
   const [unlocked, setUnlocked] = useState(false)
@@ -22,6 +23,7 @@ export function SettingsView() {
       <FamilySection />
       <WorkSection />
       <FeedsSection />
+      <RewardsSection />
       <BoardSection />
       <DataSection />
     </div>
@@ -354,5 +356,139 @@ function FamiliesSection() {
         </div>
       </details>
     </>
+  )
+}
+
+function RewardsSection() {
+  const s = useSettings()
+  const rs = s.rewards
+  const people = usePeople()
+  const routines = useCollection('routines')
+  const rewards = [...useCollection('rewards')].sort((a, b) => a.order - b.order)
+  const badges = useCollection('badges')
+  const goals = useCollection('family_goals')
+  const goal = [...goals].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+  const [ng, setNg] = useState({ title: 'Pizzaaften', emoji: '🍕', target: 150 })
+  const set = (patch: Partial<RewardSettings>) => updateSettings({ rewards: { ...rs, ...patch } })
+  const stepOptions = routines.flatMap((r) => r.steps.map((st) => ({ key: `${r.id}|${st.id}`, label: `${people.find((p) => p.id === r.personId)?.name ?? ''}: ${st.emoji} ${st.text} (${r.title})` })))
+  const KIND_LABEL: Record<BadgeKind, string> = { step: 'Antal gange et punkt', points: 'Punkter i alt', streak: 'Dage i træk', days: 'Aktive dage', weekend: 'Weekenddage' }
+  return (
+    <section className="card">
+      <h2>⭐ Stjerner og belønninger</h2>
+      <div className="seg">
+        {([['off', 'Fra'], ['badges', 'Kun badges'], ['stars', 'Stjerner og belønninger']] as const).map(([v, l]) => (
+          <button key={v} className={rs.mode === v ? 'on' : ''} onClick={() => set({ mode: v })}>{l}</button>
+        ))}
+      </div>
+      <p className="muted small">
+        {rs.mode === 'off' && 'Rutinerne er bare flueben.'}
+        {rs.mode === 'badges' && 'Børnene får streaks 🔥, badges og fejring, men ingen stjerner eller præmier.'}
+        {rs.mode === 'stars' && 'Hvert punkt giver stjerner, som kan spares op og byttes til belønninger. Streaks, badges og familiemål er med.'}
+      </p>
+      {rs.mode !== 'off' && (
+        <>
+          <Field label="Hvem er med">
+            <div className="chip-row">
+              {people.map((p) => {
+                const on = !rs.offFor.includes(p.id)
+                return <button key={p.id} type="button" className={`chip ${on ? 'chip-on' : ''}`} onClick={() => set({ offFor: on ? [...rs.offFor, p.id] : rs.offFor.filter((x) => x !== p.id) })}>{p.emoji} {p.name}</button>
+              })}
+            </div>
+          </Field>
+          <p className="muted small">Kun børn vises med stjernekort på Rutiner, men voksne med egne rutiner kan også samle.</p>
+        </>
+      )}
+      {rs.mode === 'stars' && (
+        <>
+          <h3>⏰ Morgenfrist</h3>
+          <div className="row gap wrap">
+            <label className="check-label"><input type="checkbox" checked={!!rs.morningDeadline} onChange={(e) => set({ morningDeadline: e.target.checked ? '07:45' : null })} /> Bonus når morgenrutinen er klaret inden</label>
+            {rs.morningDeadline && <input type="time" value={rs.morningDeadline} onChange={(e) => e.target.value && set({ morningDeadline: e.target.value })} />}
+            {rs.morningDeadline && <label className="row gap-s">+<input type="number" min={0} max={50} style={{ width: 64 }} value={rs.morningBonus} onChange={(e) => set({ morningBonus: Math.max(0, +e.target.value) })} />⭐</label>}
+          </div>
+
+          <h3>🔥 Streak-bonus</h3>
+          <div className="row gap wrap">
+            <label className="row gap-s">Hver<input type="number" min={0} max={60} style={{ width: 64 }} value={rs.streakEvery} onChange={(e) => set({ streakEvery: Math.max(0, +e.target.value) })} />dage i træk giver +</label>
+            <label className="row gap-s"><input type="number" min={0} max={100} style={{ width: 64 }} value={rs.streakBonus} onChange={(e) => set({ streakBonus: Math.max(0, +e.target.value) })} />⭐ (0 = ingen bonus)</label>
+          </div>
+
+          <h3>👨‍👩‍👧‍👦 Familiemål</h3>
+          <label className="check-label"><input type="checkbox" checked={rs.familyGoalOn} onChange={(e) => set({ familyGoalOn: e.target.checked })} /> Alle stjerner tæller også mod et fælles mål (trækkes ikke fra saldoen)</label>
+          {rs.familyGoalOn && (
+            <>
+              {goal && <p className="small">Nuværende: {goal.emoji} {goal.title}, {goal.target} ⭐{goal.doneAt ? ' (klaret)' : ''}</p>}
+              <div className="row gap wrap">
+                <EmojiPicker value={ng.emoji} onChange={(v) => setNg({ ...ng, emoji: v })} />
+                <input value={ng.title} onChange={(e) => setNg({ ...ng, title: e.target.value })} aria-label="Familiemål" />
+                <input type="number" min={10} style={{ width: 80 }} value={ng.target} onChange={(e) => setNg({ ...ng, target: Math.max(1, +e.target.value) })} aria-label="Stjerner" />⭐
+                <button className="btn" disabled={!ng.title.trim()} onClick={() => { startFamilyGoal(ng.title.trim(), ng.emoji, ng.target); toast('Nyt familiemål er startet') }}>Start nyt mål</button>
+              </div>
+            </>
+          )}
+
+          <h3>💰 Veksling til lommepenge</h3>
+          <div className="row gap wrap">
+            <label className="check-label"><input type="checkbox" checked={!!rs.exchange} onChange={(e) => set({ exchange: e.target.checked ? { stars: 10, kr: 5 } : null })} /> Stjerner kan veksles</label>
+            {rs.exchange && (
+              <>
+                <input type="number" min={1} style={{ width: 64 }} value={rs.exchange.stars} onChange={(e) => set({ exchange: { ...rs.exchange!, stars: Math.max(1, +e.target.value) } })} aria-label="Stjerner" />⭐ =
+                <input type="number" min={1} style={{ width: 64 }} value={rs.exchange.kr} onChange={(e) => set({ exchange: { ...rs.exchange!, kr: Math.max(1, +e.target.value) } })} aria-label="Kroner" />kr.
+              </>
+            )}
+          </div>
+
+          <h3>🎁 Belønninger</h3>
+          <ul className="edit-list">
+            {rewards.map((r) => (
+              <li key={r.id}>
+                <EmojiPicker value={r.emoji} onChange={(v) => put('rewards', { ...r, emoji: v })} />
+                <input className="grow" value={r.title} onChange={(e) => put('rewards', { ...r, title: e.target.value })} aria-label="Belønning" />
+                <input type="number" min={1} style={{ width: 70 }} value={r.cost} onChange={(e) => put('rewards', { ...r, cost: Math.max(1, +e.target.value) })} aria-label="Pris" />⭐
+                <select value={r.personId ?? ''} onChange={(e) => put('rewards', { ...r, personId: e.target.value || null })} aria-label="For hvem">
+                  <option value="">Alle</option>
+                  {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <button className="icon-btn" onClick={() => { if (confirmDelete(r.title)) remove('rewards', r.id) }} aria-label="Slet">✕</button>
+              </li>
+            ))}
+          </ul>
+          <div className="row gap wrap">
+            <button className="btn" onClick={() => put('rewards', { id: uid('rw'), title: 'Ny belønning', emoji: '🎁', cost: 20, personId: null, order: rewards.length })}>+ Belønning</button>
+            {rewards.length === 0 && <button className="btn ghost" onClick={() => REWARD_SUGGESTIONS.forEach((r, i) => put('rewards', { ...r, id: uid('rw'), order: i }))}>Tilføj forslag</button>}
+          </div>
+        </>
+      )}
+      {rs.mode !== 'off' && (
+        <>
+          <h3>🏅 Egne badges</h3>
+          <p className="muted small">Der er allerede mange automatiske badges (streaks, morgenhelt, fuldt hus, 10/25/50/100 × hvert punkt). Her kan I lave jeres egne.</p>
+          <ul className="edit-list">
+            {badges.map((b) => (
+              <li key={b.id}>
+                <EmojiPicker value={b.emoji} onChange={(v) => put('badges', { ...b, emoji: v })} />
+                <input className="grow" value={b.title} onChange={(e) => put('badges', { ...b, title: e.target.value })} aria-label="Badge" />
+                <select value={b.kind} onChange={(e) => put('badges', { ...b, kind: e.target.value as BadgeKind })} aria-label="Type">
+                  {(Object.keys(KIND_LABEL) as BadgeKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                </select>
+                {b.kind === 'step' && (
+                  <select value={b.stepKey ?? ''} onChange={(e) => put('badges', { ...b, stepKey: e.target.value })} aria-label="Punkt">
+                    <option value="">Vælg punkt</option>
+                    {stepOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                  </select>
+                )}
+                <label className="row gap-s">Mål<input type="number" min={1} style={{ width: 64 }} value={b.need} onChange={(e) => put('badges', { ...b, need: Math.max(1, +e.target.value) })} /></label>
+                <select value={b.personId ?? ''} onChange={(e) => put('badges', { ...b, personId: e.target.value || null })} aria-label="For hvem">
+                  <option value="">Alle</option>
+                  {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <button className="icon-btn" onClick={() => { if (confirmDelete(b.title)) remove('badges', b.id) }} aria-label="Slet">✕</button>
+              </li>
+            ))}
+          </ul>
+          <button className="btn" onClick={() => put('badges', { id: uid('bd'), title: 'Nyt badge', emoji: '🏅', kind: 'step', need: 20, personId: null })}>+ Badge</button>
+        </>
+      )}
+    </section>
   )
 }
