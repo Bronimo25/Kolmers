@@ -22,7 +22,7 @@ Familietavle til tablet (og telefon) for familien Kolmers. Kører på **kolmers.
 - **Supabase (projektet "smartfamilie")**: når tavlen er logget ind, spejles alt til tabellen `home_items` (én række pr. element) og deles live via realtime med andre enheder i familien.
   - Genbruger Smartfamilies `families`, `family_members`, `is_member()`, `create_family()`, `join_family()`.
   - Eksterne kalendere (Viggo, Google, Apple) ligger i `calendar_feeds` og hentes gennem den eksisterende edge function `calendar-feeds`. De er kun til info.
-  - Madforslag: edge function `kolmers-madplan` (i `supabase/functions/`) kalder Claude. Kræver secret `ANTHROPIC_API_KEY` i Supabase. Loft pr. familie: `families.ai_monthly_cap` (standard 8 kald/md.).
+  - Madforslag: edge function `kolmers-madplan` (i `supabase/functions/`) kalder Claude. Kræver secret `KOLMERS_ANTHROPIC_API_KEY` i Supabase (egen nøgle; `ANTHROPIC_API_KEY` dér tilhører Bronimo/Smartfamilie). Loft pr. familie: `families.ai_monthly_cap` (standard 8 kald/md.).
 - Vejr fra Open-Meteo (gratis, ingen nøgle).
 
 ## Hjælper (support)

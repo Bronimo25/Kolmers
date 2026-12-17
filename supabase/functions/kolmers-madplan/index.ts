@@ -1,7 +1,7 @@
 // Kolmers: madplan med opskrifter lavet af Claude.
 // Returnerer retter med ingredienser og fremgangsmåde. Appen gemmer selv planen og
 // lægger ingredienserne på indkøbslisten (tabellen home_items).
-// Kræver secret ANTHROPIC_API_KEY (samme som Smartfamilies meal-plan). Loft pr. familie: families.ai_monthly_cap.
+// Kræver secret KOLMERS_ANTHROPIC_API_KEY (egen nøgle, adskilt fra Bronimo/Smartfamilies ANTHROPIC_API_KEY). Loft pr. familie: families.ai_monthly_cap.
 import Anthropic from 'npm:@anthropic-ai/sdk@^1.20.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
   if (!ok) return json({ error: 'I har brugt månedens madforslag. Der kommer nye den 1.' }, 429)
 
   try {
-    const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') })
+    const anthropic = new Anthropic({ apiKey: Deno.env.get('KOLMERS_ANTHROPIC_API_KEY') })
     const weekday = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('da-DK', { weekday: 'long', timeZone: 'UTC' })
     const userText = [
       `Datoer: ${dates.map((d) => `${d} (${weekday(d)})`).join(', ')}.`,
