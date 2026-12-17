@@ -51,12 +51,12 @@ export function Login({ session, onSkip }: { session: Session | null; onSkip: ()
     if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Forkert e-mail eller adgangskode' : error.message)
   })
   const signUp = () => run(async () => {
-    const { data, error } = await supabase!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: location.origin } })
+    const { data, error } = await supabase!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: `${location.origin}/` } })
     if (error) throw new Error(error.message)
     if (!data.session) { setMsg('Tjek din e-mail og tryk på linket. Kom så tilbage og log ind.'); setMode('email') }
   })
   const reset = () => run(async () => {
-    const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin })
+    const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/` })
     if (error) throw new Error(error.message)
     setMsg('Vi har sendt en mail med et link til at vælge ny adgangskode.')
   })
