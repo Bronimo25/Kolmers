@@ -5,9 +5,11 @@ import { connect, disconnect } from './store'
 
 export interface Family { id: string; name: string; invite_code: string; role: 'member' | 'supporter' }
 
-interface AuthState { ready: boolean; session: Session | null; family: Family | null; families: Family[]; error: string }
+interface AuthState { ready: boolean; session: Session | null; family: Family | null; families: Family[]; error: string; recovery: boolean }
 
-let current: AuthState = { ready: !supabase, session: null, family: null, families: [], error: '' }
+// Kommer man ind via "glemt adgangskode"-linket, skal der vælges en ny adgangskode
+const recoveryInUrl = typeof location !== 'undefined' && /type=recovery/.test(location.hash + location.search)
+let current: AuthState = { ready: !supabase, session: null, family: null, families: [], error: '', recovery: recoveryInUrl }
 const FAMILY_KEY = 'kolmers:familyId'
 const subs = new Set<(s: AuthState) => void>()
 function set(patch: Partial<AuthState>) {
@@ -73,6 +75,7 @@ if (supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
     const prev = current.session?.user.id
     set({ session })
+    if (event === 'PASSWORD_RECOVERY') set({ recovery: true })
     if (event === 'SIGNED_OUT') { set({ family: null, families: [] }); disconnect() }
     else if (session && session.user.id !== prev) loadFamily()
   })
@@ -108,20 +111,36 @@ export function passkeysSupported(): boolean {
   return typeof window !== 'undefined' && !!window.PublicKeyCredential && window.isSecureContext
 }
 
+/** Kan enheden selv bruge Face ID/Touch ID/fingeraftryk her? (Falsk i fx app-browsere, der kun tilbyder QR-kode) */
+let platformCache: Promise<boolean> | null = null
+export function platformPasskeyAvailable(): Promise<boolean> {
+  if (!passkeysSupported()) return Promise.resolve(false)
+  platformCache ??= PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)
+  return platformCache
+}
+
+/** Har denne enhed (browser) oprettet eller brugt en passkey før? */
+export function hasLocalPasskey(): boolean {
+  return localStorage.getItem('kolmers:hasPasskey') === '1'
+}
+
 function passkeyError(e: { message?: string; code?: string } | null | undefined): string {
   const code = (e as { code?: string } | null)?.code ?? ''
   const msg = e?.message ?? ''
   if (code === 'passkey_disabled' || /passkey_disabled/.test(msg)) return 'Face ID-login er ikke slået til i Supabase endnu'
   if (code === 'webauthn_credential_not_found') return 'Denne passkey kendes ikke. Log ind med e-mail og opret en ny.'
   if (code === 'webauthn_credential_exists') return 'Denne enhed har allerede en passkey'
-  if (/abort|cancel|NotAllowed/i.test(msg + code)) return 'Annulleret'
+  if (/abort|cancel/i.test(msg + code)) return 'Annulleret'
+  if (/NotAllowed|not allowed|denied permission/i.test(msg + code + ((e as { name?: string } | null)?.name ?? '')))
+    return 'Face ID blev ikke gennemført. Har du ikke slået Face ID til på denne enhed endnu, så log ind med e-mail første gang. Bagefter tilbyder tavlen Face ID.'
   return msg || 'Det virkede ikke. Prøv igen.'
 }
 
-export async function signInWithPasskey() {
+export async function signInWithPasskey(conditional = false, signal?: AbortSignal) {
   if (!supabase) throw new Error('Ingen forbindelse')
-  const { error } = await supabase.auth.signInWithPasskey()
+  const { error } = await supabase.auth.signInWithPasskey(conditional ? { options: { mediation: 'conditional', signal } } : undefined)
   if (error) throw new Error(passkeyError(error))
+  localStorage.setItem('kolmers:hasPasskey', '1')
 }
 
 export async function registerPasskey() {
@@ -149,3 +168,11 @@ export async function deletePasskey(id: string) {
 const SKIP_KEY = 'kolmers:skipLogin'
 export function skippedLogin(): boolean { return localStorage.getItem(SKIP_KEY) === '1' }
 export function setSkippedLogin(v: boolean) { if (v) localStorage.setItem(SKIP_KEY, '1'); else localStorage.removeItem(SKIP_KEY) }
+
+export async function setNewPassword(password: string) {
+  if (!supabase) throw new Error('Ingen forbindelse')
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw new Error(/same/i.test(error.message) ? 'Vælg en anden adgangskode end den gamle' : /weak|short|least/i.test(error.message) ? 'Adgangskoden er for svag. Brug mindst 6 tegn.' : error.message)
+  set({ recovery: false })
+  history.replaceState(null, '', location.pathname)
+}

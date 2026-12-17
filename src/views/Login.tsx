@@ -1,13 +1,13 @@
 // Login-siden: Face ID (passkey), e-mail/adgangskode eller brug uden login.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Scene } from '../components/Scene'
 import { dayPart, seasonOf, todayIso } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import {
-  createFamily, joinFamily, supportFamily, passkeysSupported, registerPasskey, setSkippedLogin, signInWithPasskey,
+  createFamily, joinFamily, supportFamily, setNewPassword, hasLocalPasskey, platformPasskeyAvailable, registerPasskey, setSkippedLogin, signInWithPasskey,
 } from '../lib/auth'
-import { Modal } from '../components/ui'
+import { Modal, toast } from '../components/ui'
 
 export function biometricName(): string {
   const ua = navigator.userAgent
@@ -29,6 +29,17 @@ export function Login({ session, onSkip }: { session: Session | null; onSkip: ()
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const bio = biometricName()
+  const [platformOk, setPlatformOk] = useState(false)
+  useEffect(() => { platformPasskeyAvailable().then(setPlatformOk) }, [])
+  const known = hasLocalPasskey()
+
+  // Passkey-forslag i e-mailfeltets autofyld: vises kun, hvis enheden har en nøgle (ingen QR-kode)
+  useEffect(() => {
+    if (session || mode !== 'email' || !platformOk) return
+    const ctrl = new AbortController()
+    signInWithPasskey(true, ctrl.signal).catch(() => { /* brugeren valgte e-mail i stedet */ })
+    return () => ctrl.abort()
+  }, [mode, platformOk, session])
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setErr(''); setMsg('')
@@ -40,12 +51,12 @@ export function Login({ session, onSkip }: { session: Session | null; onSkip: ()
     if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Forkert e-mail eller adgangskode' : error.message)
   })
   const signUp = () => run(async () => {
-    const { data, error } = await supabase!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: location.origin } })
+    const { data, error } = await supabase!.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: `${location.origin}/` } })
     if (error) throw new Error(error.message)
     if (!data.session) { setMsg('Tjek din e-mail og tryk på linket. Kom så tilbage og log ind.'); setMode('email') }
   })
   const reset = () => run(async () => {
-    const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin })
+    const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/` })
     if (error) throw new Error(error.message)
     setMsg('Vi har sendt en mail med et link til at vælge ny adgangskode.')
   })
@@ -60,12 +71,15 @@ export function Login({ session, onSkip }: { session: Session | null; onSkip: ()
 
         {!session && mode === 'start' && (
           <div className="login-actions">
-            {passkeysSupported() && (
-              <button className="btn primary big" disabled={busy} onClick={() => run(signInWithPasskey)}>
+            {platformOk && known && (
+              <button className="btn primary big" disabled={busy} onClick={() => run(() => signInWithPasskey())}>
                 <span className="login-icon">🙂</span> Log ind med {bio}
               </button>
             )}
-            <button className="btn big" onClick={() => setMode('email')}>✉️ Log ind med e-mail</button>
+            <button className={`btn big ${platformOk && known ? '' : 'primary'}`} onClick={() => setMode('email')}>✉️ Log ind med e-mail</button>
+            {platformOk && !known && (
+              <button className="link-btn" disabled={busy} onClick={() => run(() => signInWithPasskey())}>🙂 Har du allerede {bio} til Kolmers? Log ind med det</button>
+            )}
             <button className="link-btn" onClick={() => setMode('signup')}>Ny her? Opret konto</button>
           </div>
         )}
@@ -141,5 +155,39 @@ export function PasskeyOffer({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  )
+}
+
+/** Vises efter klik på linket i "glemt adgangskode"-mailen */
+export function NewPassword() {
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [done, setDone] = useState(false)
+  const mismatch = pw2.length > 0 && pw !== pw2
+  return (
+    <div className="login">
+      <Scene season={seasonOf(todayIso())} part={dayPart()} tall />
+      <div className="login-card">
+        <div className="login-logo">🔑</div>
+        <h1>Ny adgangskode</h1>
+        {done ? <p className="login-msg">Adgangskoden er skiftet. Du er logget ind. 🎉</p> : (
+          <form className="login-form" onSubmit={async (e) => {
+            e.preventDefault()
+            if (pw.length < 6 || pw !== pw2) return
+            setBusy(true); setErr('')
+            try { await setNewPassword(pw); setDone(true); setTimeout(() => toast('Adgangskoden er skiftet 🎉'), 400) } catch (x) { setErr(x instanceof Error ? x.message : String(x)) } finally { setBusy(false) }
+          }}>
+            <p className="muted center">Vælg en ny adgangskode til Kolmers.</p>
+            <input type="password" autoComplete="new-password" placeholder="Ny adgangskode (mindst 6 tegn)" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+            <input type="password" autoComplete="new-password" placeholder="Gentag adgangskoden" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+            {mismatch && <p className="error center">De to adgangskoder er ikke ens</p>}
+            <button className="btn primary big" type="submit" disabled={busy || pw.length < 6 || pw !== pw2}>Gem ny adgangskode</button>
+          </form>
+        )}
+        {err && <p className="error center">{err}</p>}
+      </div>
+    </div>
   )
 }
