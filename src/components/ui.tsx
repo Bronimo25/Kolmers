@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Person } from '../lib/types'
 import { answerPin, usePinRequest } from '../lib/lock'
 
+// Åbne vinduer, så Escape kun lukker det øverste
+const modalStack: object[] = []
+
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose })
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const token = {}
+    modalStack.push(token)
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && modalStack[modalStack.length - 1] === token) closeRef.current() }
     window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
-  return (
+    return () => { window.removeEventListener('keydown', k); modalStack.splice(modalStack.indexOf(token), 1) }
+  }, [])
+  // Portal til body, så et vindue åbnet inde i et andet vindue ikke klippes af det
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-label={title}>
         <div className="modal-head">
@@ -17,7 +26,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
         </div>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

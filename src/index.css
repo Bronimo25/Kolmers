@@ -452,3 +452,21 @@ input.short { width: 70px; }
 .tx-list li { display: flex; gap: 8px; align-items: center; }
 .tx-list .grow { flex: 1; }
 .badge-row { display: flex; gap: 4px; flex-wrap: wrap; font-size: 22px; }
+
+/* Vedhæftninger på aftaler */
+.att-section { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.att-list { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+.att-item { display: flex; flex-direction: column; gap: 6px; width: 132px; }
+.att-thumb { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #fbf7f0; overflow: hidden; width: 132px; }
+.att-thumb img { width: 100%; height: 96px; object-fit: cover; display: block; }
+.att-icon { height: 96px; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+.att-name { font-size: .75rem; color: var(--muted); padding: 0 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.att-actions { display: flex; align-items: center; gap: 4px; }
+.att-actions .btn { flex: 1; }
+.btn.small-btn { padding: 6px 10px; font-size: .85rem; min-height: 36px; }
+.att-full { width: 100%; height: auto; max-height: 74vh; object-fit: contain; border-radius: 12px; background: #f2ece2; }
+.att-pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.att-mini { border: 0; background: transparent; padding: 0 4px; font-size: 1rem; vertical-align: middle; }
+.doc-todos { display: flex; flex-direction: column; gap: 2px; color: var(--ink); font-weight: 400; }
+.doc-todo { font-weight: 500; min-height: 38px; }
+a.btn { text-decoration: none; color: inherit; display: inline-flex; align-items: center; }

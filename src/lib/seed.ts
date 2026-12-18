@@ -106,7 +106,7 @@ export function seedIfEmpty() {
   const settings: Settings = {
     id: 'main', familyName: 'Kolmers', pin: '', shiftPresets: DEFAULT_PRESETS, feedPeople: {},
     weatherPlace: null, workPersonIds: ['mikkel'], dayStart: 6, dayEnd: 22, idleReturnMinutes: 5, mealPrefs: '', mealPersons: 4,
-    rewards: DEFAULT_REWARDS,
+    rewards: DEFAULT_REWARDS, aiDocs: false,
   }
   seed({
     people,
