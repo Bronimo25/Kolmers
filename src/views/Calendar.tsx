@@ -2,10 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAgenda, timeLabel, type AgendaItem } from '../lib/agenda'
 import { usePeople, usePeopleMap, useSettings, useNow, useToday } from '../lib/hooks'
 import { addDays, cap, fromMinutes, longDate, shortDate, startOfWeek, toMinutes, weekNumber, WEEKDAYS, WEEKDAYS_SHORT, weekdayIndex } from '../lib/dates'
-import { Avatar } from '../components/ui'
+import { Avatar, toast } from '../components/ui'
 import { EventEditor, IcalInfo, newEvent } from '../components/EventEditor'
+import { EventSuggestion, FilePickButton, type EventDraft } from '../components/Attachments'
+import { useAuth } from '../lib/auth'
+import { put } from '../lib/store'
+import { addSuggestedTodos, deleteFiles, matchPeople, readDocument, uploadAttachment, type DocReading } from '../lib/files'
 import { ShiftPlanner } from '../components/ShiftPlanner'
-import type { CalEvent, Person } from '../lib/types'
+import type { Attachment, CalEvent, Person } from '../lib/types'
 
 type Mode = 'dag' | 'uge'
 
@@ -39,6 +43,40 @@ export function Calendar() {
   const [info, setInfo] = useState<AgendaItem | null>(null)
   const [planner, setPlanner] = useState(false)
   const settings = useSettings()
+  const people = usePeople()
+  const { family } = useAuth()
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [fromPhoto, setFromPhoto] = useState<{ reading: DocReading; att: Attachment } | null>(null)
+
+  // Fra billede til aftale: læg billedet op, lad Claude læse det, og vis et forslag
+  const photoToEvent = async (file: File) => {
+    if (!family) return
+    setPhotoBusy(true)
+    let att: Attachment | null = null
+    try {
+      att = await uploadAttachment(family.id, file)
+      const reading = await readDocument(family.id, att.path, people)
+      setFromPhoto({ reading, att })
+    } catch (e) {
+      if (att) deleteFiles([att.path])
+      toast(e instanceof Error ? e.message : 'Billedet kunne ikke læses')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  const createFromPhoto = (d: EventDraft) => {
+    if (!fromPhoto) return
+    const ev: CalEvent = {
+      ...newEvent(d.date, d.personIds), title: d.title, emoji: d.emoji, start: d.start, end: d.end,
+      note: d.note || undefined, attachments: [fromPhoto.att],
+    }
+    put('events', ev)
+    const n = addSuggestedTodos(d.todos, d.personIds.length === 1 ? d.personIds[0] : null)
+    setFromPhoto(null)
+    setDate(d.date)
+    toast(`Aftalen er oprettet ✓${n ? ` ${n} ${n === 1 ? 'to do' : "to do'er"} lagt på listen` : ''}`)
+  }
 
   const step = mode === 'dag' ? 1 : 7
   const weekStart = startOfWeek(date)
@@ -67,6 +105,9 @@ export function Calendar() {
         <h2 className="toolbar-title">{label}</h2>
         <div className="row gap-s push-right">
           {settings.workPersonIds.length > 0 && <button className="btn ghost" onClick={() => setPlanner(true)}>🗓️ Vagtplan</button>}
+          {settings.aiDocs && family && (
+            <FilePickButton className="btn ghost" label={photoBusy ? '⏳ Claude læser…' : '📷 Fra billede'} disabled={photoBusy} onPick={photoToEvent} />
+          )}
           <button className="btn primary" onClick={() => setEditing({ ev: newEvent(date) })}>+ Aftale</button>
         </div>
       </div>
@@ -76,6 +117,16 @@ export function Calendar() {
       {editing && <EventEditor event={editing.ev} occurrence={editing.occ} onClose={() => setEditing(null)} />}
       {info && <IcalInfo item={info} onClose={() => setInfo(null)} />}
       {planner && <ShiftPlanner start={weekStart} onClose={() => setPlanner(false)} />}
+      {fromPhoto && (
+        <EventSuggestion reading={fromPhoto.reading} attachment={fromPhoto.att} people={people}
+          initial={{
+            title: fromPhoto.reading.title, emoji: fromPhoto.reading.emoji, date: fromPhoto.reading.date || date,
+            start: fromPhoto.reading.start || null, end: fromPhoto.reading.start ? fromPhoto.reading.end || null : null,
+            personIds: matchPeople(fromPhoto.reading.who, people), note: fromPhoto.reading.note,
+          }}
+          onCreate={createFromPhoto}
+          onClose={() => { deleteFiles([fromPhoto.att.path]); setFromPhoto(null) }} />
+      )}
     </div>
   )
 }
@@ -166,7 +217,7 @@ function DayView({ date, onOpen, onNew }: { date: string; onOpen: (i: AgendaItem
                     <button key={item.key} className={`dv-event kind-${item.kind}`}
                       style={{ top: (s - startH * 60) * HOUR / 60, height: Math.max(26, (e - s) * HOUR / 60 - 2), left: `${(lane / lanes) * 100}%`, width: `${100 / lanes}%`, ['--c' as string]: color }}
                       onClick={() => onOpen(item)}>
-                      <span className="dv-ev-title">{item.emoji ? `${item.emoji} ` : ''}{item.title}</span>
+                      <span className="dv-ev-title">{item.emoji ? `${item.emoji} ` : ''}{item.title}{item.event?.attachments?.length ? ' 📎' : ''}</span>
                       <span className="dv-ev-time">{timeLabel(item)}{c.work && people[item.personIds[0]] ? ` · ${people[item.personIds[0]].name}` : ''}{item.kind === 'ical' ? ` · ${item.source}` : ''}</span>
                     </button>
                   )
@@ -216,6 +267,7 @@ export function Chip({ item, onClick, person, showTime = true, rowColor }: { ite
       {showTime && item.start && <span className="chip-ev-time">{item.start}</span>}
       <span className="chip-ev-title">{item.emoji ? `${item.emoji} ` : ''}{item.title}</span>
       {item.kind === 'ical' && <span className="chip-ev-src" title={item.source}>🔗</span>}
+      {!!item.event?.attachments?.length && <span className="chip-ev-src" title="Vedhæftet fil">📎</span>}
     </button>
   )
 }

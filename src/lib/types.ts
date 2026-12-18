@@ -26,6 +26,18 @@ export interface CalEvent {
   repeatUntil?: string | null
   /** Datoer hvor en ugentlig gentagelse er aflyst */
   skip?: string[]
+  /** Vedhæftede billeder og pdf'er (filerne ligger i Supabase Storage) */
+  attachments?: Attachment[]
+}
+
+export interface Attachment {
+  id: string
+  /** Sti i bucket kolmers-files: `${familyId}/${id}.jpg` */
+  path: string
+  name: string
+  mime: string
+  size: number
+  addedAt: string
 }
 
 export interface ShiftPreset {
@@ -142,6 +154,8 @@ export interface Settings {
   mealPrefs: string
   mealPersons: number
   rewards: RewardSettings
+  /** Claude læser vedhæftninger og foreslår note, to do'er og aftaler (standard fra) */
+  aiDocs: boolean
 }
 
 /** off = kun flueben, badges = streaks og badges, stars = stjerner, belønninger og mål */

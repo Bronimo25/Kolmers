@@ -8,7 +8,7 @@ import { todayIso } from './dates'
 const DEFAULT_SETTINGS: Settings = {
   id: 'main', familyName: 'Kolmers', pin: '', shiftPresets: DEFAULT_PRESETS, feedPeople: {},
   weatherPlace: null, workPersonIds: [], dayStart: 6, dayEnd: 22, idleReturnMinutes: 5, mealPrefs: '', mealPersons: 4,
-  rewards: DEFAULT_REWARDS,
+  rewards: DEFAULT_REWARDS, aiDocs: false,
 }
 
 export function useSettings(): Settings {

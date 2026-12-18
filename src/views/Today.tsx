@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { DayHeader } from '../components/DayHeader'
+import { Viewer } from '../components/Attachments'
 import { RoutineCard } from '../components/RoutineCard'
 import { Avatar } from '../components/ui'
 import { useAgenda } from '../lib/agenda'
@@ -8,8 +10,10 @@ import { activeOn, currentSlot, SLOTS } from '../lib/routines'
 import { addDays, MONTHS, parseIso, toMinutes } from '../lib/dates'
 import { TodoRow } from './Todos'
 import type { Tab } from '../App'
+import type { Attachment } from '../lib/types'
 
 export function Today({ go }: { go: (t: Tab) => void }) {
+  const [viewing, setViewing] = useState<Attachment | null>(null)
   const today = useToday()
   const now = useNow(60000)
   const people = usePeople()
@@ -49,6 +53,9 @@ export function Today({ go }: { go: (t: Tab) => void }) {
                   <span className="agenda-title">
                     {i.kind === 'shift' ? `💼 ${map[i.personIds[0]]?.name ?? ''}: ${i.title}` : `${i.emoji ? i.emoji + ' ' : ''}${i.title}`}
                     {i.end && <span className="muted small"> · til {i.end}</span>}
+                    {i.event?.attachments?.map((a) => (
+                      <button key={a.id} className="att-mini" onClick={() => setViewing(a)} aria-label={`Vis ${a.name}`}>📎</button>
+                    ))}
                   </span>
                   <span className="agenda-who">
                     {i.personIds.length === 0 ? <span title="Fælles">🏠</span> : i.personIds.map((id) => map[id] && <Avatar key={id} person={map[id]} size={26} />)}
@@ -96,6 +103,7 @@ export function Today({ go }: { go: (t: Tab) => void }) {
           )}
         </section>
       </div>
+      {viewing && <Viewer att={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }

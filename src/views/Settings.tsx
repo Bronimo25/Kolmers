@@ -24,6 +24,7 @@ export function SettingsView() {
       <WorkSection />
       <FeedsSection />
       <RewardsSection />
+      <AiSection />
       <BoardSection />
       <DataSection />
     </div>
@@ -356,6 +357,27 @@ function FamiliesSection() {
         </div>
       </details>
     </>
+  )
+}
+
+function AiSection() {
+  const s = useSettings()
+  const { family } = useAuth()
+  return (
+    <section className="card">
+      <h2>✨ Hjælp fra Claude til kalenderen</h2>
+      <div className="seg">
+        <button className={!s.aiDocs ? 'on' : ''} onClick={() => updateSettings({ aiDocs: false })}>Fra</button>
+        <button className={s.aiDocs ? 'on' : ''} onClick={() => updateSettings({ aiDocs: true })}>Til</button>
+      </div>
+      <p className="muted small">
+        {s.aiDocs
+          ? 'Ved vedhæftede billeder og pdf\'er kommer knappen "✨ Læs for mig", og i kalenderen kan I tage et billede af en seddel ("📷 Fra billede"). Claude foreslår en kort note, dato og tid, og ting I skal huske, fx "Bag kage" dagen før. Intet gemmes, før I har sagt ja.'
+          : 'Slået fra. Billeder og pdf\'er kan stadig vedhæftes aftaler, men Claude læser dem ikke.'}
+      </p>
+      <p className="muted small">Filen sendes kun til Claude, når I trykker på knappen. Der er et loft på 30 læsninger om måneden, uafhængigt af madforslagene.</p>
+      {s.aiDocs && !family && <p className="error small">Kræver at tavlen er logget ind (se Sky og deling øverst).</p>}
+    </section>
   )
 }
 
